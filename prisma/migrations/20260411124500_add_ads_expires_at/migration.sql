@@ -1,0 +1,2 @@
+ALTER TABLE "ads"
+ADD COLUMN "expiresAt" TIMESTAMP(3);

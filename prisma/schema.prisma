@@ -1,0 +1,526 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String          @id @default(uuid())
+  email             String          @unique
+  phone             String?         @unique
+  passwordHash      String?
+  userType          UserType        @default(USER)
+  status            UserStatus      @default(ACTIVE)
+  isEmailVerified   Boolean         @default(false)
+  googleId          String?         @unique
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  lastSeenAt        DateTime?
+  PostStore         Story[]
+  ads               Ad[]
+  comments          Comment[]
+  ebooks            Ebook[]
+  following         Follow[]        @relation("Follower")
+  followers         Follow[]        @relation("Following")
+  friendships       Friendship[]    @relation("FriendshipRequester")
+  friendshipTargets Friendship[]    @relation("FriendshipTarget")
+  likes             Like[]
+  messagesReceived  Message[]       @relation("MessagesReceived")
+  messagesSent      Message[]       @relation("MessagesSent")
+  notifications     Notification[]
+  otps              otp[]           @relation("UserOtps")
+  passwordResets    PasswordReset[]
+  pedidos           pedidos[]       @relation("verify")
+  posts             Post[]
+  profile           Profile?
+  purchases         Purchase[]
+  savedPosts        SavedPost[]
+  wallet            Wallet?
+  withdrawals       Withdrawal[]
+
+  @@map("users")
+}
+
+model pedidos {
+  id          String        @id @default(uuid())
+  userId      String
+  description String?
+  createdAt   DateTime      @default(now())
+  status      statusPedido? @default(pendente)
+  user        User          @relation("verify", fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model otp {
+  id        String   @id @default(uuid())
+  userId    String
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation("UserOtps", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("otps")
+}
+
+model Profile {
+  id             String    @id @default(uuid())
+  userId         String    @unique
+  displayName    String
+  username       String    @unique
+  isVerified     Boolean   @default(false)
+  verifiedAt     DateTime?
+  bio            String?
+  avatarUrl      String?
+  coverUrl       String?
+  location       String?
+  birthDate      DateTime?
+  companyName    String?
+  occupation     String?
+  expertise      String[]
+  followersCount Int       @default(0)
+  followingCount Int       @default(0)
+  postsCount     Int       @default(0)
+  ebooksCount    Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_resets")
+}
+
+model Follow {
+  id          String   @id @default(uuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@map("follows")
+}
+
+model Friendship {
+  id          String           @id @default(uuid())
+  requesterId String
+  targetId    String
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  requester   User             @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  target      User             @relation("FriendshipTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, targetId])
+  @@map("friendships")
+}
+
+model Post {
+  id            String      @id @default(uuid())
+  authorId      String
+  type          PostType    @default(NORMAL)
+  status        PostStatus  @default(PUBLISHED)
+  content       String
+  isSponsored   Boolean     @default(false)
+  likesCount    Int         @default(0)
+  commentsCount Int         @default(0)
+  sharesCount   Int         @default(0)
+  viewsCount    Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  publishedAt   DateTime?
+  comments      Comment[]
+  likes         Like[]
+  medias        PostMedia[]
+  author        User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  savedBy       SavedPost[]
+
+  @@map("posts")
+}
+
+model Story {
+  id        String       @id @default(cuid())
+  authorId  String
+  createdAt DateTime     @default(now())
+  expiresAt DateTime
+  author    User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  images    StoryImage[]
+
+  @@index([authorId])
+  @@index([expiresAt])
+}
+
+model StoryImage {
+  id       String  @id @default(cuid())
+  storyId  String
+  imageUrl String?
+  order    Int     @default(0)
+  styles   Json    @default("{}")
+  story    Story   @relation(fields: [storyId], references: [id], onDelete: Cascade)
+}
+
+model PostMedia {
+  id        String    @id @default(uuid())
+  postId    String
+  url       String
+  mediaType MediaType
+  width     Int?
+  height    Int?
+  size      Int?
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("post_medias")
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String?
+  commentId String?
+  createdAt DateTime @default(now())
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+  @@map("likes")
+}
+
+model Comment {
+  id         String    @id @default(uuid())
+  postId     String
+  authorId   String
+  parentId   String?
+  content    String
+  likesCount Int       @default(0)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  author     User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent     Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies    Comment[] @relation("CommentReplies")
+  post       Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  likes      Like[]
+
+  @@map("comments")
+}
+
+model SavedPost {
+  id        String   @id @default(uuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@map("saved_posts")
+}
+
+model Category {
+  id          String          @id @default(uuid())
+  name        String          @unique
+  slug        String          @unique
+  description String?
+  iconUrl     String?
+  parentId    String?
+  createdAt   DateTime        @default(now())
+  parent      Category?       @relation("SubCategories", fields: [parentId], references: [id])
+  children    Category[]      @relation("SubCategories")
+  ebooks      EbookCategory[]
+
+  @@map("categories")
+}
+
+model Ebook {
+  id             String          @id @default(uuid())
+  authorId       String
+  title          String
+  slug           String          @unique
+  description    String
+  coverUrl       String?
+  fileUrl        String
+  pageCount      Int?
+  language       String          @default("pt-BR")
+  price          Decimal         @db.Decimal(10, 2)
+  discountPrice  Decimal?        @db.Decimal(10, 2)
+  status         EbookStatus     @default(DRAFT)
+  isFeatured     Boolean         @default(false)
+  purchasesCount Int             @default(0)
+  ratingAverage  Decimal         @default(0) @db.Decimal(3, 2)
+  ratingsCount   Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  publishedAt    DateTime?
+  categories     EbookCategory[]
+  ratings        EbookRating[]
+  author         User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  purchases      Purchase[]
+
+  @@map("ebooks")
+}
+
+model EbookCategory {
+  id         String   @id @default(uuid())
+  ebookId    String
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  ebook      Ebook    @relation(fields: [ebookId], references: [id], onDelete: Cascade)
+
+  @@unique([ebookId, categoryId])
+  @@map("ebook_categories")
+}
+
+model EbookRating {
+  id        String   @id @default(uuid())
+  ebookId   String
+  userId    String
+  rating    Int
+  review    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ebook     Ebook    @relation(fields: [ebookId], references: [id], onDelete: Cascade)
+
+  @@unique([ebookId, userId])
+  @@map("ebook_ratings")
+}
+
+model Purchase {
+  id              String        @id @default(uuid())
+  buyerId         String
+  ebookId         String?
+  amount          Decimal       @db.Decimal(10, 2)
+  platformFee     Decimal       @db.Decimal(10, 2)
+  authorEarning   Decimal       @db.Decimal(10, 2)
+  paymentMethod   PaymentMethod
+  paymentStatus   PaymentStatus @default(PENDING)
+  gatewayId       String?
+  gatewayResponse Json?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  paidAt          DateTime?
+  refundedAt      DateTime?
+  buyer           User          @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  ebook           Ebook?        @relation(fields: [ebookId], references: [id], onDelete: Cascade)
+
+  @@map("purchases")
+}
+
+model Wallet {
+  id             String              @id @default(uuid())
+  userId         String              @unique
+  balance        Decimal             @default(0) @db.Decimal(10, 2)
+  totalEarned    Decimal             @default(0) @db.Decimal(10, 2)
+  totalWithdrawn Decimal             @default(0) @db.Decimal(10, 2)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  transactions   WalletTransaction[]
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id          String   @id @default(uuid())
+  walletId    String
+  type        String
+  amount      Decimal  @db.Decimal(10, 2)
+  description String?
+  createdAt   DateTime @default(now())
+  wallet      Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@map("wallet_transactions")
+}
+
+model Withdrawal {
+  id        String           @id @default(uuid())
+  userId    String
+  amount    Decimal          @db.Decimal(10, 2)
+  status    WithdrawalStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("withdrawals")
+}
+
+model Notification {
+  id            String           @id @default(uuid())
+  userId        String
+  type          NotificationType
+  title         String
+  message       String
+  referenceId   String?
+  referenceType String?
+  content       String           @default("")
+  isRead        Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model Message {
+  id          String        @id @default(uuid())
+  senderId    String
+  recipientId String
+  content     String
+  status      MessageStatus @default(SENT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  recipient   User          @relation("MessagesReceived", fields: [recipientId], references: [id], onDelete: Cascade)
+  sender      User          @relation("MessagesSent", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+model Ad {
+  id          String      @id @default(uuid())
+  userId      String
+  status      AdStatus    @default(PENDING)
+  placement   AdPlacement @default(FEED)
+  title       String
+  imageUrl    String?
+  link        String?
+  description String?
+  viewsCount  Int         @default(0)
+  clicksCount Int         @default(0)
+  expiresAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ads")
+}
+
+model SystemSettings {
+  id                       String   @id @default(uuid())
+  platformFee              Decimal  @default(10.00) @db.Decimal(5, 2)
+  withdrawalMinAmount      Decimal  @default(50.00) @db.Decimal(10, 2)
+  allowNewRegistrations    Boolean  @default(true)
+  maintenanceMode          Boolean  @default(false)
+  updatedAt                DateTime @updatedAt
+  autoApproveVerifiedUsers Boolean  @default(false)
+  requireAdApproval        Boolean  @default(true)
+  requireEbookApproval     Boolean  @default(true)
+  requireKycForWithdrawal  Boolean  @default(true)
+
+  @@map("system_settings")
+}
+
+enum statusPedido {
+  pendente
+  analisando
+  aprovado
+  rejeitado
+}
+
+enum UserType {
+  USER
+  TEACHER
+  COMPANY
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+  PENDING_VERIFICATION
+}
+
+enum PostType {
+  NORMAL
+  REAL
+}
+
+enum PostStatus {
+  PUBLISHED
+  DRAFT
+  REMOVED
+}
+
+enum EbookStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  DEBIT_CARD
+}
+
+enum AdStatus {
+  PENDING
+  ACTIVE
+  PAUSED
+  FINISHED
+  REJECTED
+}
+
+enum AdPlacement {
+  FEED
+  EXPLORE
+  SIDEBAR
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  BLOCKED
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  READ
+}
+
+enum WithdrawalStatus {
+  PENDING
+  PROCESSING
+  PAID
+  REJECTED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum NotificationType {
+  LIKE
+  COMMENT
+  FOLLOW
+  MESSAGE
+  PURCHASE
+  AD_APPROVED
+  AD_REJECTED
+  EBOOK_PUBLISHED
+  MENTION
+  REPORT_RESOLVED
+  SYSTEM
+}

@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔔 Teste de Notificações WebSocket - ECO API</title>
+  <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .header h1 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #333;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .card h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 18px;
+      border-bottom: 2px solid #667eea;
+      padding-bottom: 10px;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    .form-group label {
+      display: block;
+      color: #666;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .button-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #5568d3;
+    }
+
+    .btn-success {
+      background: #48bb78;
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #38a169;
+    }
+
+    .btn-warning {
+      background: #ed8936;
+      color: white;
+    }
+
+    .btn-warning:hover {
+      background: #dd6b20;
+    }
+
+    .btn-danger {
+      background: #f56565;
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background: #e53e3e;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    button:disabled:hover {
+      transform: none;
+      box-shadow: none;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .status.connected {
+      background: #c6f6d5;
+      color: #22543d;
+    }
+
+    .status.disconnected {
+      background: #fed7d7;
+      color: #742a2a;
+    }
+
+    .status .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      animation: pulse 2s infinite;
+    }
+
+    .status.connected .dot {
+      background: #22863a;
+    }
+
+    .status.disconnected .dot {
+      background: #cb2431;
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.5;
+      }
+    }
+
+    .logs {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      grid-column: 1 / -1;
+    }
+
+    .logs h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #333;
+      margin-bottom: 15px;
+      font-size: 18px;
+      border-bottom: 2px solid #667eea;
+      padding-bottom: 10px;
+    }
+
+    .log-viewer {
+      background: #1e1e1e;
+      border-radius: 6px;
+      padding: 15px;
+      max-height: 400px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      color: #d4d4d4;
+      line-height: 1.5;
+    }
+
+    .log-entry {
+      margin-bottom: 5px;
+      padding: 5px;
+      border-left: 3px solid #667eea;
+      padding-left: 10px;
+    }
+
+    .log-entry.info {
+      color: #9cdcfe;
+      border-left-color: #007acc;
+    }
+
+    .log-entry.success {
+      color: #4ec9b0;
+      border-left-color: #008000;
+    }
+
+    .log-entry.error {
+      color: #f48771;
+      border-left-color: #e81123;
+    }
+
+    .log-entry.warning {
+      color: #dcdcaa;
+      border-left-color: #ffd700;
+    }
+
+    .log-entry.event {
+      color: #d19a94;
+      border-left-color: #8b008b;
+    }
+
+    .clear-logs {
+      background: #999;
+      color: white;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .clear-logs:hover {
+      background: #777;
+    }
+
+    .event-badge {
+      display: inline-block;
+      background: #667eea;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 5px;
+    }
+
+    .timestamp {
+      color: #888;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🔔 Teste de Notificações WebSocket</h1>
+      <p>Testador interativo para o módulo de notificações em tempo real da ECO API</p>
+    </div>
+
+    <div class="main">
+      <!-- Configuração -->
+      <div class="card">
+        <h2>⚙️ Configuração</h2>
+
+        <div class="form-group">
+          <label>Status da Conexão</label>
+          <div class="status disconnected" id="status">
+            <span class="dot"></span>
+            <span>Desconectado</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="token">Token JWT</label>
+          <textarea id="token" placeholder="Cole seu token JWT aqui..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="serverUrl">URL do Servidor</label>
+          <input
+            type="text"
+            id="serverUrl"
+            value="http://localhost:3000"
+            placeholder="http://localhost:3000"
+          />
+        </div>
+
+        <div class="button-group">
+          <button class="btn-primary" id="connectBtn" onclick="connect()">
+            🔌 Conectar
+          </button>
+          <button class="btn-danger" id="disconnectBtn" onclick="disconnect()" disabled>
+            🔓 Desconectar
+          </button>
+        </div>
+      </div>
+
+      <!-- Controles -->
+      <div class="card">
+        <h2>📊 Controles</h2>
+
+        <div class="form-group">
+          <label for="page">Página (getNotifications)</label>
+          <input type="number" id="page" value="1" min="1" />
+        </div>
+
+        <div class="form-group">
+          <label for="limit">Limite (getNotifications)</label>
+          <input type="number" id="limit" value="20" min="1" max="100" />
+        </div>
+
+        <div class="button-group">
+          <button class="btn-success" id="getNotificationsBtn" onclick="getNotifications()" disabled>
+            📬 Get Notifications
+          </button>
+          <button class="btn-warning" id="markAllAsReadBtn" onclick="markAllAsRead()" disabled>
+            ✅ Mark All as Read
+          </button>
+        </div>
+
+        <hr style="margin: 15px 0; border: none; border-top: 1px solid #ddd;" />
+
+        <div class="form-group">
+          <label for="notificationId">ID da Notificação</label>
+          <input
+            type="text"
+            id="notificationId"
+            placeholder="UUID da notificação..."
+          />
+        </div>
+
+        <div class="button-group">
+          <button class="btn-warning" id="markAsReadBtn" onclick="markAsRead()" disabled>
+            ✏️ Mark as Read
+          </button>
+          <button class="btn-danger" id="deleteBtn" onclick="deleteNotification()" disabled>
+            🗑️ Delete
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Logs -->
+    <div class="logs">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h2 style="margin: 0; border: none; padding: 0;">📋 Logs de Eventos</h2>
+        <button class="clear-logs" onclick="clearLogs()">🗑️ Limpar Logs</button>
+      </div>
+      <div class="log-viewer" id="logViewer"></div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================
+    // 🔧 VARIÁVEIS GLOBAIS
+    // ============================================
+
+    let socket = null;
+    let isConnected = false;
+
+    // ============================================
+    // 📝 LOGGING
+    // ============================================
+
+    function log(type, message, data = null) {
+      const timestamp = new Date().toLocaleTimeString('pt-BR');
+      const logViewer = document.getElementById('logViewer');
+
+      let content = `<span class="timestamp">${timestamp}</span> ${message}`;
+
+      if (data) {
+        content += `<pre style="margin-top: 5px; background: rgba(0,0,0,0.2); padding: 8px; border-radius: 4px; overflow-x: auto;">${JSON.stringify(
+          data,
+          null,
+          2,
+        )}</pre>`;
+      }
+
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      entry.innerHTML = content;
+
+      logViewer.appendChild(entry);
+      logViewer.scrollTop = logViewer.scrollHeight;
+
+      // Manter apenas últimas 100 entradas
+      while (logViewer.children.length > 100) {
+        logViewer.removeChild(logViewer.firstChild);
+      }
+    }
+
+    function clearLogs() {
+      document.getElementById('logViewer').innerHTML = '';
+      log('info', '🗑️ Logs limpos');
+    }
+
+    // ============================================
+    // 🔌 CONEXÃO
+    // ============================================
+
+    async function connect() {
+      const token = document.getElementById('token').value;
+      const serverUrl = document.getElementById('serverUrl').value;
+
+      if (!token) {
+        log('error', '❌ Token JWT não fornecido');
+        return;
+      }
+
+      log('info', '📡 Conectando ao servidor...');
+
+      try {
+        socket = io(serverUrl + '/notifications', {
+          auth: {
+            token: token,
+          },
+        });
+
+        // Eventos de conexão
+        socket.on('connect', () => {
+          isConnected = true;
+          updateStatus(true);
+          log('success', '✅ Conectado ao servidor WebSocket');
+          log('info', `🆔 Socket ID: ${socket.id}`);
+        });
+
+        socket.on('disconnect', (reason) => {
+          isConnected = false;
+          updateStatus(false);
+          log('warning', `⚠️ Desconectado do servidor (Razão: ${reason})`);
+        });
+
+        socket.on('connect_error', (error) => {
+          log('error', '❌ Erro de conexão', error);
+        });
+
+        // Eventos de notificações
+        socket.on('newNotification', (notification) => {
+          log('event', `🔔 Nova notificação: ${notification.title}`, notification);
+        });
+
+        socket.on('unreadNotifications', (data) => {
+          log('event', '📬 Notificações não lidas', data);
+        });
+
+        socket.on('notificationsList', (data) => {
+          log('event', `📋 Lista de notificações (${data.length} itens)`, data);
+        });
+
+        socket.on('error', (error) => {
+          log('error', '❌ Erro WebSocket', error);
+        });
+      } catch (error) {
+        log('error', '❌ Erro ao conectar', error);
+        updateStatus(false);
+      }
+    }
+
+    function disconnect() {
+      if (socket && isConnected) {
+        socket.disconnect();
+        isConnected = false;
+        updateStatus(false);
+        log('info', '🔌 Desconectado');
+      }
+    }
+
+    function updateStatus(connected) {
+      const statusElement = document.getElementById('status');
+      const connectBtn = document.getElementById('connectBtn');
+      const disconnectBtn = document.getElementById('disconnectBtn');
+      const actionButtons = document.querySelectorAll(
+        '#getNotificationsBtn, #markAllAsReadBtn, #markAsReadBtn, #deleteBtn',
+      );
+
+      if (connected) {
+        statusElement.className = 'status connected';
+        statusElement.innerHTML = '<span class="dot"></span><span>Conectado</span>';
+        connectBtn.disabled = true;
+        disconnectBtn.disabled = false;
+        actionButtons.forEach((btn) => (btn.disabled = false));
+      } else {
+        statusElement.className = 'status disconnected';
+        statusElement.innerHTML = '<span class="dot"></span><span>Desconectado</span>';
+        connectBtn.disabled = false;
+        disconnectBtn.disabled = true;
+        actionButtons.forEach((btn) => (btn.disabled = true));
+      }
+    }
+
+    // ============================================
+    // 📤 EVENTOS
+    // ============================================
+
+    function getNotifications() {
+      const page = parseInt(document.getElementById('page').value) || 1;
+      const limit = parseInt(document.getElementById('limit').value) || 20;
+
+      log('info', `📤 Enviando: getNotifications (page=${page}, limit=${limit})`);
+      socket.emit('getNotifications', { page, limit }, (response) => {
+        log('success', '📥 Resposta recebida', response);
+      });
+    }
+
+    function markAsRead() {
+      const notificationId = document.getElementById('notificationId').value;
+
+      if (!notificationId) {
+        log('warning', '⚠️ ID da notificação não fornecido');
+        return;
+      }
+
+      log('info', `📤 Enviando: markNotificationAsRead (id=${notificationId})`);
+      socket.emit('markNotificationAsRead', { notificationId }, (response) => {
+        log('success', '📥 Resposta recebida', response);
+      });
+    }
+
+    function markAllAsRead() {
+      log('info', '📤 Enviando: markAllNotificationsAsRead');
+      socket.emit('markAllNotificationsAsRead', {}, (response) => {
+        log('success', '📥 Resposta recebida', response);
+      });
+    }
+
+    function deleteNotification() {
+      const notificationId = document.getElementById('notificationId').value;
+
+      if (!notificationId) {
+        log('warning', '⚠️ ID da notificação não fornecido');
+        return;
+      }
+
+      log('info', `📤 Enviando: deleteNotification (id=${notificationId})`);
+      socket.emit('deleteNotification', { notificationId }, (response) => {
+        log('success', '📥 Resposta recebida', response);
+      });
+    }
+
+    // ============================================
+    // 🚀 INICIALIZAÇÃO
+    // ============================================
+
+    log('success', '✅ Testador WebSocket carregado');
+    log('info', '📝 Instruções: Cole seu token JWT e clique em "Conectar"');
+  </script>
+</body>
+</html>
